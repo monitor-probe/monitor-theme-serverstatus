@@ -13,7 +13,8 @@ export const baseOf = (node: { traffic_base?: number }) => (node.traffic_base ==
 /**
  * 1024-based, as VPS dashboards and `df` report bytes, but labelled MB/GB the way
  * `df -h` and hosting plans write them: no plan is sold as "1000 GiB", and the two
- * extra letters push the memory and traffic lines past their column.
+ * extra letters push the memory and traffic lines past their column. `base` 1000
+ * writes a node's traffic the way a provider counting in thousands does (`baseOf`).
  *
  * Three significant digits by default; a pair sharing a unit gets two decimals
  * through pair() below.
