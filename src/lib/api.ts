@@ -54,6 +54,8 @@ export type Node = {
    */
   expires_in?: number | null
   traffic_limit: number
+  /** How the provider counts a GB, 1000 or 1024; this node's traffic is written in it (`baseOf`). Absent on older hubs. */
+  traffic_base?: number
   traffic_mode: string
   traffic_reset_day: number
   total_rx: number

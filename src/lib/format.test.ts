@@ -4,7 +4,7 @@
 //
 // Nothing imports it, so the bundle never includes it.
 import {
-  axisBytes, axisTop, bytes, compact, cpuName, cycle, daysUntil, despike, distro, duration, expiresIn, money, monthUsage,
+  axisBytes, axisTop, baseOf, bytes, compact, cpuName, cycle, daysUntil, despike, distro, duration, expiresIn, money, monthUsage,
   osName, pair, quarters, RATE_FLOOR, rateAxis, sinceSeen, tickClock, timeTicks, uptime, windows, withGaps,
 } from "./format.ts"
 
@@ -226,6 +226,16 @@ eq(money(100, "港币"), "港币 100.00", "旧 hub 存下的非法代码不抛�
 
 eq(osName("Debian GNU/Linux 12 (bookworm)"), "Debian 12", "发行版名去掉代号")
 eq(cpuName("Intel(R) Xeon(R) CPU E5-2680 8-Core Processor"), "Intel Xeon E5-2680", "CPU 名去掉商标和核数")
+
+// A provider counting in thousands: the node's own traffic in its GB, a hub
+// without the field and any other value in 1024s.
+eq(baseOf({ traffic_base: 1000 }), 1000, "baseOf 1000")
+eq(baseOf({}), 1024, "baseOf 旧版 hub")
+eq(baseOf({ traffic_base: 7 }), 1024, "baseOf 别的值")
+eq(bytes(1e12, undefined, 1000), "1.00 TB", "bytes 千进制")
+eq(pair(5e11, 1e12, 1000), "500 GB / 1.00 TB", "pair 千进制跨单位")
+eq(pair(4e11, 8e11, 1000), "400.00 / 800.00 GB", "pair 千进制同单位")
+eq(compact(1.5e12, 1000), "1.5T", "compact 千进制")
 
 if (failed) {
   console.error(`\n${failed} 项不通过`)

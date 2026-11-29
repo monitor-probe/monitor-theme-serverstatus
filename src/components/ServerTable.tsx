@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { groupsOf, type Node } from "@/lib/api"
 import {
-  bytes, compact, cycle, distro, duration, expiresIn, FOREVER, money, monthUsage, osName, cpuName, pair,
+  baseOf, bytes, compact, cycle, distro, duration, expiresIn, FOREVER, money, monthUsage, osName, cpuName, pair,
   percent, rate, sinceSeen, uptime,
 } from "@/lib/format"
 import { Link } from "@/lib/route"
@@ -166,7 +166,8 @@ function Details({ node }: { node: Node }) {
   }
   const m = node.online ? node.metrics : null
   const usage = (used: number, total: number) => `${pair(used, total)}（${percent(used, total).toFixed(1)}%）`
-  const flow = (rx: number, tx: number) => `↓ ${bytes(rx)} · ↑ ${bytes(tx)}`
+  const base = baseOf(node)
+  const flow = (rx: number, tx: number) => `↓ ${bytes(rx, undefined, base)} · ↑ ${bytes(tx, undefined, base)}`
   const away = sinceSeen(node)
   const days = expiresIn(node)
 
@@ -242,6 +243,7 @@ function Row({ node, index }: { node: Node; index: number }) {
   const [open, setOpen] = useState(false)
   const m = node.online ? node.metrics : null
   const traffic = monthUsage(node)
+  const base = baseOf(node)
   // Parity from the node rather than :nth-child, so an opened detail row takes its
   // node's shade instead of shifting every row beneath it.
   const shade = index % 2 ? "bg-muted" : ""
@@ -274,11 +276,11 @@ function Row({ node, index }: { node: Node; index: number }) {
         <TableCell className={COL.bar}><Bar pct={m ? percent(m.disk_used, m.disk_total) : null} /></TableCell>
         <TableCell
           className={COL.traffic}
-          title={`本月已用 ${node.traffic_limit > 0 ? `${pair(traffic, node.traffic_limit)}（${percent(traffic, node.traffic_limit).toFixed(1)}%）` : `${bytes(traffic)} · 无流量配额`}`}
+          title={`本月已用 ${node.traffic_limit > 0 ? `${pair(traffic, node.traffic_limit, base)}（${percent(traffic, node.traffic_limit).toFixed(1)}%）` : `${bytes(traffic, undefined, base)} · 无流量配额`}`}
         >
           <Bar
             pct={node.traffic_limit > 0 ? percent(traffic, node.traffic_limit) : null}
-            label={`${compact(traffic)} / ${node.traffic_limit > 0 ? compact(node.traffic_limit) : FOREVER}`}
+            label={`${compact(traffic, base)} / ${node.traffic_limit > 0 ? compact(node.traffic_limit, base) : FOREVER}`}
           />
         </TableCell>
       </TableRow>
