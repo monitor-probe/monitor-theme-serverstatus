@@ -1,3 +1,4 @@
+import { Lock } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import {
   Area, AreaChart, Brush, CartesianGrid, ComposedChart, Line, ResponsiveContainer,
@@ -527,8 +528,17 @@ export function NodeDetail({ node, historyDays }: { node: Node; historyDays: num
         {node.agent_version && <span className="text-xs text-muted-foreground">agent {node.agent_version}</span>}
       </div>
 
+      {node.public_remark && <p className="text-sm break-words text-muted-foreground">{node.public_remark}</p>}
+
+      {/* Labelled, since a signed-in operator sees both notes on the page that visitors see. */}
       {node.remark && (
-        <p className="rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-wrap">{node.remark}</p>
+        <div className="flex flex-col gap-1 rounded-md bg-muted px-3 py-2 text-sm sm:flex-row sm:items-start sm:gap-2">
+          <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground" title="访客看不到这条备注">
+            <Lock className="size-3" aria-hidden />
+            仅自己可见
+          </span>
+          <p className="min-w-0 break-words whitespace-pre-wrap">{node.remark}</p>
+        </div>
       )}
 
       {/* Wraps on a screen narrower than the seven windows of a year. */}
