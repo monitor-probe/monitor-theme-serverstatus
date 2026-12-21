@@ -79,7 +79,7 @@ const RESOURCE_SERIES = {
 // a rate axis of 1 KB/s to 100 MB/s its 10 MB/s label and two gridlines.
 const VALUE_AXIS = { ...AXIS, width: 68, interval: 0 }
 
-// Hue and lightness separate the probes; the steps are in index.css. A dash
+// Hue separates the probes; how the five were chosen is in index.css. A dash
 // pattern would not: once every ping in a day is on the chart its period is
 // shorter than the jitter, and dotted and dashed lines both read as texture.
 //
@@ -93,7 +93,7 @@ const PALETTE = [
 // Shared by every chart's tooltip. recharts paints it white unless told
 // otherwise, which is a white box on the dark theme. The entries take the text
 // colour rather than their series' hue: on the light popover upload's amber and
-// the fifth probe hue measure about 3.3:1 as text. Where a chart has
+// the gold and cyan probes measure about 3.2:1 as text. Where a chart has
 // several series, `swatched` puts each line's mark beside its entry instead.
 const TOOLTIP = {
   labelFormatter: (ts: unknown) => new Date(Number(ts)).toLocaleString("zh-CN"),
@@ -108,20 +108,37 @@ const TOOLTIP = {
 }
 
 /** A short stroke in a line's colour, the mark every legend and tooltip entry uses. */
-function Swatch({ color, className }: { color: string; className?: string }) {
+/** `hollow` draws an outline instead, for a series that is switched off. */
+function Swatch({ color, hollow, className }: { color: string; hollow?: boolean; className?: string }) {
   return (
     <svg
       width="14"
       height="6"
       fill="none"
       stroke={color}
-      strokeWidth="2"
+      strokeWidth={hollow ? 1 : 2}
       className={cn("inline-block shrink-0 align-middle", className)}
       aria-hidden
     >
-      <line x1="0" y1="3" x2="14" y2="3" />
+      {hollow ? <rect x="0.5" y="0.5" width="13" height="5" rx="1" /> : <line x1="0" y1="3" x2="14" y2="3" />}
     </svg>
   )
+}
+
+/**
+ * A chart toggle. Pressed, it is tinted and outlined in `color`; released, it
+ * keeps only the muted text. Changing the text colour alone left the two
+ * states a shade of grey apart.
+ */
+function toggle(pressed: boolean, color: string) {
+  return {
+    "aria-pressed": pressed,
+    className: cn(
+      "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors",
+      !pressed && "text-muted-foreground",
+    ),
+    style: pressed ? { borderColor: color, background: `color-mix(in oklch, ${color} 14%, transparent)` } : undefined,
+  }
 }
 
 /**
@@ -345,18 +362,14 @@ export function Latency({ id, className }: { id: number; className?: string }) {
           return (
             <button
               key={s.id}
-              aria-pressed={shown}
               onClick={() =>
                 setHiddenProbes((h) => (shown ? [...h, s.id] : h.filter((id) => id !== s.id)))
               }
               // Switched off in the muted text colour rather than faded as a
               // whole: at 40% opacity the name would measure 2.4:1.
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors",
-                !shown && "text-muted-foreground",
-              )}
+              {...toggle(shown, color(s.id))}
             >
-              <Swatch color={color(s.id)} className={cn(!shown && "opacity-40")} />
+              <Swatch color={color(s.id)} hollow={!shown} />
               {s.name}
               {/* Always shown, since the line is only what answered and a probe
                   dropping half its packets draws like a healthy one. Anything
@@ -369,9 +382,8 @@ export function Latency({ id, className }: { id: number; className?: string }) {
         })}
         <button
           onClick={() => setSmooth((on) => !on)}
-          aria-pressed={smooth}
           title="把孤立的异常值换成邻近若干桶的中位数，持续的变化保持原样"
-          className={cn("rounded-md border px-2 py-1 text-xs transition-colors", !smooth && "text-muted-foreground")}
+          {...toggle(smooth, "var(--color-primary)")}
         >
           削峰
         </button>

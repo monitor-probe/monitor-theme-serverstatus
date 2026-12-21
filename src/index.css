@@ -45,15 +45,18 @@
      colour blindness. */
   --net-down: oklch(0.53 0.09 162);
   --net-up: oklch(0.65 0.11 72);
-  /* The latency chart's probes, in the chart hues but stepped in lightness:
-     13.4, 9.5, 6.7, 4.7 and 3.3 against the card, each pair at least 1.42
-     apart, so no two merge under red-green colour blindness, where hue alone
-     left pairs 1.02 apart. */
-  --probe-1: oklch(0.305 0.09 252);
-  --probe-2: oklch(0.384 0.08 162);
-  --probe-3: oklch(0.481 0.1 72);
-  --probe-4: oklch(0.574 0.12 342);
-  --probe-5: oklch(0.635 0.11 212);
+  /* The latency chart's probes: blue, gold, wine, cyan and rust. Every pair is
+     at least 0.19 apart in OKLab as seen and under simulated deuteranopia and
+     protanopia. Lightness steps alone cannot reach that on white: five lines
+     from 3:1 up, each pair 1.42 apart, push the first three so dark that sRGB
+     holds 0.09 of chroma at most, and they read as one near-black. Two pairs
+     share a lightness and are told apart by hue alone. 7.1, 3.3, 14.4, 3.2 and
+     7.7 against the card, 3.1 at the least on a striped row. */
+  --probe-1: oklch(0.468 0.14 266);
+  --probe-2: oklch(0.65 0.127 86);
+  --probe-3: oklch(0.3 0.122 345);
+  --probe-4: oklch(0.642 0.111 221);
+  --probe-5: oklch(0.454 0.127 44);
   /* Text on the card. Bootstrap's own text shades, since the bar colours are too
      light to read as text on white. */
   --warn: #8a6d3b;
@@ -98,12 +101,14 @@
   /* 4.8 and 8.3 against the card, 1.7 apart. */
   --net-down: oklch(0.62 0.08 162);
   --net-up: oklch(0.78 0.1 76);
-  /* The same steps from the other end: 13.4 down to 3.3 against the card. */
-  --probe-1: oklch(0.924 0.035 252);
-  --probe-2: oklch(0.801 0.12 162);
-  --probe-3: oklch(0.721 0.12 72);
-  --probe-4: oklch(0.64 0.12 342);
-  --probe-5: oklch(0.531 0.09 212);
+  /* The same five hues fitted to the dark card by the same measure: 7.8, 7.8,
+     3.3, 13.8 and 3.3 against it, 3.1 at the least on a striped row and the
+     tooltip. */
+  --probe-1: oklch(0.756 0.126 246);
+  --probe-2: oklch(0.759 0.14 96);
+  --probe-3: oklch(0.55 0.14 287);
+  --probe-4: oklch(0.92 0.114 179);
+  --probe-5: oklch(0.55 0.133 53);
   --warn: #f0ad4e;
   --danger: #e0605c;
   --bar-track: rgb(255 255 255 / 7.5%);
