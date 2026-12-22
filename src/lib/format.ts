@@ -453,8 +453,8 @@ export function latencyAxis(low: number, high: number): { domain: [number, numbe
  * minutes of heavy loss would be replaced as one spike.
  *
  * With answers missing, the few within a genuine rise can be outvoted by those
- * around it. An outlier therefore stands when the answers at its own level span
- * more than half the window, the length at which a rise is kept when nothing
+ * around it. An outlier therefore stands when three or more answers at its level
+ * span more than half the window, the length at which a rise is kept when nothing
  * times out.
  *
  * Where the level shifts, the window straddles both levels and its deviation is
@@ -478,9 +478,11 @@ export function despike(values: (number | null)[], window = 7, sigmas = 3): (num
     }
     return found
   }
-  // How many buckets, timeouts between them included, the answers around `from`
-  // span before one lies nearer to `mid` than to it.
-  const span = (from: number, v: number, mid: number) => {
+  // Whether the answers around `from`, up to the first that lies nearer to `mid`
+  // than to it, last long enough to be a rise. Three at the least, or two spikes
+  // with timeouts between them would count as one.
+  const rise = (from: number, v: number, mid: number) => {
+    let count = 1
     const ends = [-1, 1].map((step) => {
       let end = 0
       for (let k = 1; k <= reach; k++) {
@@ -488,10 +490,11 @@ export function despike(values: (number | null)[], window = 7, sigmas = 3): (num
         if (n == null) continue
         if (Math.abs(n - v) >= Math.abs(n - mid)) break
         end = k
+        count++
       }
       return end
     })
-    return ends[0] + 1 + ends[1]
+    return count >= 3 && ends[0] + 1 + ends[1] > half
   }
   // ponytail: the window is re-collected per sample. A day of one probe is 1,438
   // of them; a rolling structure would only pay off on a far longer window.
@@ -510,7 +513,7 @@ export function despike(values: (number | null)[], window = 7, sigmas = 3): (num
       const stray = Math.max(...before.map((n) => Math.abs(n - a)), ...after.map((n) => Math.abs(n - b)), 1.4826)
       spike = Math.min(Math.abs(v - a), Math.abs(v - b)) > sigmas * stray && (v > a) === (v > b)
     }
-    return spike && span(i, v, mid) <= half ? mid : v
+    return spike && !rise(i, v, mid) ? mid : v
   })
 }
 
