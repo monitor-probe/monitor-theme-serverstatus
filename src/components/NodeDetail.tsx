@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { deployed, Dot, Flag, Tab } from "@/components/ServerTable"
 import { api, type Node } from "@/lib/api"
 import {
-  axisBytes, axisTop, bytes, clockFor, despike, quarters, rate, RATE_FLOOR, rateAxis, sinceSeen, tickClock, timeTicks,
+  axisBytes, axisTop, bytes, clockFor, despike, latencyAxis, quarters, rate, RATE_FLOOR, rateAxis, sinceSeen, tickClock, timeTicks,
   uptime, windows, withGaps,
 } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -80,7 +80,7 @@ const RESOURCE_SERIES = {
 // a rate axis of 1 KB/s to 100 MB/s its 10 MB/s label and two gridlines.
 const VALUE_AXIS = { ...AXIS, width: 68, interval: 0 }
 
-// Hue and lightness separate the probes; the steps are in index.css. A dash
+// Hue separates the probes; how the five were chosen is in index.css. A dash
 // pattern would not: once every ping in a day is on the chart its period is
 // shorter than the jitter, and dotted and dashed lines both read as texture.
 //
@@ -94,7 +94,7 @@ const PALETTE = [
 // Shared by every chart's tooltip. recharts paints it white unless told
 // otherwise, which is a white box on the dark theme. The entries take the text
 // colour rather than their series' hue: on the light popover upload's amber and
-// the fifth probe hue measure about 3.3:1 as text. Where a chart has
+// the gold and cyan probes measure about 3.2:1 as text. Where a chart has
 // several series, `swatched` puts each line's mark beside its entry instead.
 const TOOLTIP = {
   labelFormatter: (ts: unknown) => new Date(Number(ts)).toLocaleString("zh-CN"),
@@ -108,21 +108,40 @@ const TOOLTIP = {
   itemStyle: { color: "var(--color-popover-foreground)" },
 }
 
-/** A short stroke in a line's colour, the mark every legend and tooltip entry uses. */
-function Swatch({ color, className }: { color: string; className?: string }) {
+/**
+ * A short stroke in a line's colour, the mark every legend and tooltip entry
+ * uses. `hollow` draws an outline instead, for a series that is switched off.
+ */
+function Swatch({ color, hollow, className }: { color: string; hollow?: boolean; className?: string }) {
   return (
     <svg
       width="14"
       height="6"
       fill="none"
       stroke={color}
-      strokeWidth="2"
+      strokeWidth={hollow ? 1 : 2}
       className={cn("inline-block shrink-0 align-middle", className)}
       aria-hidden
     >
-      <line x1="0" y1="3" x2="14" y2="3" />
+      {hollow ? <rect x="0.5" y="0.5" width="13" height="5" rx="1" /> : <line x1="0" y1="3" x2="14" y2="3" />}
     </svg>
   )
+}
+
+/**
+ * A chart toggle. Pressed, it is tinted and outlined in `color`; released, it
+ * keeps only the muted text. Changing the text colour alone left the two
+ * states a shade of grey apart.
+ */
+function toggle(pressed: boolean, color: string) {
+  return {
+    "aria-pressed": pressed,
+    className: cn(
+      "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors",
+      !pressed && "text-muted-foreground",
+    ),
+    style: pressed ? { borderColor: color, background: `color-mix(in oklch, ${color} 14%, transparent)` } : undefined,
+  }
 }
 
 /**
@@ -337,6 +356,14 @@ export function Latency({ id, className }: { id: number; className?: string }) {
   }
   const last = pingRows.length - 1
   const [from, to] = zoom?.of === data ? zoom.range.map((i) => Math.min(i, last)) : [0, last]
+  // The extent of what is drawn between the brush handles. The band counts only
+  // with one probe on screen, where it is drawn.
+  const drawn = shownProbes.map((s) => `${smooth ? "s" : "t"}${s.id}`)
+  if (shownProbes.length === 1) drawn.push(`${smooth ? "c" : "b"}${shownProbes[0].id}`)
+  let [low, high] = [Infinity, -Infinity]
+  for (const row of pingRows.slice(from, to + 1)) {
+    for (const v of drawn.flatMap((key) => row[key] ?? [])) [low, high] = [Math.min(low, v), Math.max(high, v)]
+  }
 
   return (
     <div className="space-y-2">
@@ -346,23 +373,24 @@ export function Latency({ id, className }: { id: number; className?: string }) {
           return (
             <button
               key={s.id}
-              aria-pressed={shown}
-              onClick={() =>
+              onClick={() => {
                 setHiddenProbes((h) => (shown ? [...h, s.id] : h.filter((id) => id !== s.id)))
-              }
+                // Hiding the last probe unmounts the chart, and its brush
+                // returns to the whole window.
+                if (shown && shownProbes.length === 1) setZoom(null)
+              }}
               // Switched off in the muted text colour rather than faded as a
               // whole: at 40% opacity the name would measure 2.4:1.
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors",
-                !shown && "text-muted-foreground",
-              )}
+              {...toggle(shown, color(s.id))}
             >
-              <Swatch color={color(s.id)} className={cn(!shown && "opacity-40")} />
+              <Swatch color={color(s.id)} hollow={!shown} />
               {s.name}
               {/* Always shown, since the line is only what answered and a probe
                   dropping half its packets draws like a healthy one. Anything
-                  under a tenth is written as such rather than rounded to 0.0. */}
-              <span className="tabular-nums text-muted-foreground">
+                  under a tenth is written as such rather than rounded to 0.0.
+                  In the button's own colour: the muted text would measure 4.1:1
+                  on the pressed tint. */}
+              <span className="tabular-nums">
                 {s.loss > 0 && s.loss < 0.1 ? "<0.1" : s.loss.toFixed(1)}%
               </span>
             </button>
@@ -370,9 +398,8 @@ export function Latency({ id, className }: { id: number; className?: string }) {
         })}
         <button
           onClick={() => setSmooth((on) => !on)}
-          aria-pressed={smooth}
           title="把孤立的异常值换成邻近若干桶的中位数，持续的变化保持原样"
-          className={cn("rounded-md border px-2 py-1 text-xs transition-colors", !smooth && "text-muted-foreground")}
+          {...toggle(smooth, "var(--color-primary)")}
         >
           削峰
         </button>
@@ -387,8 +414,9 @@ export function Latency({ id, className }: { id: number; className?: string }) {
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
               <XAxis {...timeAxis(pingRows, LATENCY_HOURS, from, to)} />
               {/* Not anchored at zero: these lines live in a narrow band far from
-                  it, and zero flattens every wobble. */}
-              <YAxis unit="ms" width={52} domain={["auto", "auto"]} {...AXIS} />
+                  it, and zero flattens every wobble. Nothing to fit when every
+                  ping in view timed out. */}
+              <YAxis unit="ms" width={52} interval={0} {...(low <= high ? latencyAxis(low, high) : {})} {...AXIS} />
               <Tooltip
                 {...TOOLTIP}
                 // The line is drawn from what answered, so without this a bucket
