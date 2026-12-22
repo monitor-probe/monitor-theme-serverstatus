@@ -446,9 +446,11 @@ export function latencyAxis(low: number, high: number): { domain: [number, numbe
  * The floor puts the cut at 4.5 ms for a line that does not move.
  *
  * A null is a timeout rather than a high reading, so it is neither replaced nor
- * counted: the window holds `window` answers however many timeouts lie between
- * them. Counted in buckets, a spike among timeouts would be left with one or two
- * neighbours, too few to outvote it.
+ * counted: each side of the window takes its nearest answers, from at most twice
+ * as many buckets. Limited to its own buckets, a spike among timeouts would be
+ * left with one or two neighbours, too few to outvote it. Without a limit the
+ * window would span any length of time, and three slow answers spread over ten
+ * minutes of heavy loss would be replaced as one spike.
  *
  * Where the level shifts, the window straddles both levels and its deviation is
  * the height of the step, which would hide a spike standing on the edge: 247 ms
@@ -462,21 +464,27 @@ export function latencyAxis(low: number, high: number): { domain: [number, numbe
  */
 export function despike(values: (number | null)[], window = 7, sigmas = 3): (number | null)[] {
   const half = window >> 1
-  const answers = values.filter((v) => v !== null)
-  let at = -1
+  const side = (from: number, step: 1 | -1) => {
+    const found: number[] = []
+    for (let k = 1; k <= 2 * half && found.length < half; k++) {
+      const v = values[from + k * step]
+      if (v != null) found.push(v)
+    }
+    return found
+  }
   // ponytail: the window is re-collected per sample. A day of one probe is 1,438
   // of them; a rolling structure would only pay off on a far longer window.
-  return values.map((v) => {
+  return values.map((v, i) => {
     if (v === null) return v
-    at++
-    const before = answers.slice(Math.max(0, at - half), at)
-    const after = answers.slice(at + 1, at + half + 1)
+    const before = side(i, -1)
+    const after = side(i, 1)
     const near = [...before, v, ...after]
     const mid = median(near)
     const mad = Math.max(median(near.map((n) => Math.abs(n - mid))), 1)
     if (Math.abs(v - mid) > sigmas * 1.4826 * mad) return mid
-    // A side of one sample has no spread to judge by.
-    if (half < 2 || before.length < half || after.length < half) return v
+    // Two samples can lie close together by chance: judged by them, a window of
+    // five would replace 11% of plain noise against 7% without this comparison.
+    if (half < 3 || before.length < half || after.length < half) return v
     const [a, b] = [median(before), median(after)]
     const stray = Math.max(...before.map((n) => Math.abs(n - a)), ...after.map((n) => Math.abs(n - b)), 1.4826)
     const beyond = Math.min(Math.abs(v - a), Math.abs(v - b)) > sigmas * stray

@@ -372,9 +372,12 @@ export function Latency({ id, className }: { id: number; className?: string }) {
           return (
             <button
               key={s.id}
-              onClick={() =>
+              onClick={() => {
                 setHiddenProbes((h) => (shown ? [...h, s.id] : h.filter((id) => id !== s.id)))
-              }
+                // Hiding the last probe unmounts the chart, and its brush
+                // returns to the whole window.
+                if (shown && shownProbes.length === 1) setZoom(null)
+              }}
               // Switched off in the muted text colour rather than faded as a
               // whole: at 40% opacity the name would measure 2.4:1.
               {...toggle(shown, color(s.id))}
@@ -383,8 +386,10 @@ export function Latency({ id, className }: { id: number; className?: string }) {
               {s.name}
               {/* Always shown, since the line is only what answered and a probe
                   dropping half its packets draws like a healthy one. Anything
-                  under a tenth is written as such rather than rounded to 0.0. */}
-              <span className="tabular-nums text-muted-foreground">
+                  under a tenth is written as such rather than rounded to 0.0.
+                  In the button's own colour: the muted text would measure 4.1:1
+                  on the pressed tint. */}
+              <span className="tabular-nums">
                 {s.loss > 0 && s.loss < 0.1 ? "<0.1" : s.loss.toFixed(1)}%
               </span>
             </button>
