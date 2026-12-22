@@ -533,7 +533,7 @@ export function NodeDetail({ node, historyDays }: { node: Node; historyDays: num
       {/* Labelled, since a signed-in operator sees both notes on the page that visitors see. */}
       {node.remark && (
         <div className="flex flex-col gap-1 rounded-md bg-muted px-3 py-2 text-sm sm:flex-row sm:items-start sm:gap-2">
-          <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground" title="访客看不到这条备注">
+          <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground sm:leading-5" title="访客看不到这条备注">
             <Lock className="size-3" aria-hidden />
             仅自己可见
           </span>
