@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { deployed, Dot, Flag, Tab } from "@/components/ServerTable"
 import { api, type Node } from "@/lib/api"
 import {
-  axisBytes, axisTop, bytes, clockFor, despike, quarters, rate, RATE_FLOOR, rateAxis, sinceSeen, tickClock, timeTicks,
+  axisBytes, axisTop, bytes, clockFor, despike, latencyAxis, quarters, rate, RATE_FLOOR, rateAxis, sinceSeen, tickClock, timeTicks,
   uptime, windows, withGaps,
 } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -107,8 +107,10 @@ const TOOLTIP = {
   itemStyle: { color: "var(--color-popover-foreground)" },
 }
 
-/** A short stroke in a line's colour, the mark every legend and tooltip entry uses. */
-/** `hollow` draws an outline instead, for a series that is switched off. */
+/**
+ * A short stroke in a line's colour, the mark every legend and tooltip entry
+ * uses. `hollow` draws an outline instead, for a series that is switched off.
+ */
 function Swatch({ color, hollow, className }: { color: string; hollow?: boolean; className?: string }) {
   return (
     <svg
@@ -353,6 +355,14 @@ export function Latency({ id, className }: { id: number; className?: string }) {
   }
   const last = pingRows.length - 1
   const [from, to] = zoom?.of === data ? zoom.range.map((i) => Math.min(i, last)) : [0, last]
+  // The extent of what is drawn between the brush handles. The band counts only
+  // with one probe on screen, where it is drawn.
+  const drawn = shownProbes.map((s) => `${smooth ? "s" : "t"}${s.id}`)
+  if (shownProbes.length === 1) drawn.push(`${smooth ? "c" : "b"}${shownProbes[0].id}`)
+  let [low, high] = [Infinity, -Infinity]
+  for (const row of pingRows.slice(from, to + 1)) {
+    for (const v of drawn.flatMap((key) => row[key] ?? [])) [low, high] = [Math.min(low, v), Math.max(high, v)]
+  }
 
   return (
     <div className="space-y-2">
@@ -398,8 +408,9 @@ export function Latency({ id, className }: { id: number; className?: string }) {
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
               <XAxis {...timeAxis(pingRows, LATENCY_HOURS, from, to)} />
               {/* Not anchored at zero: these lines live in a narrow band far from
-                  it, and zero flattens every wobble. */}
-              <YAxis unit="ms" width={52} domain={["auto", "auto"]} {...AXIS} />
+                  it, and zero flattens every wobble. Nothing to fit when every
+                  ping in view timed out. */}
+              <YAxis unit="ms" width={52} interval={0} {...(low <= high ? latencyAxis(low, high) : {})} {...AXIS} />
               <Tooltip
                 {...TOOLTIP}
                 // The line is drawn from what answered, so without this a bucket

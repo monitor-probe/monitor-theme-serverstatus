@@ -405,6 +405,23 @@ export function rateAxis(low: number, high: number): { domain: [number, number];
 }
 
 /**
+ * A latency axis over `low` to `high` milliseconds: ticks at multiples of 1, 2
+ * or 5 times a power of ten, the finest step that spans the range in at most six,
+ * and the ends on a tick. recharts divides the range into four whatever that
+ * gives, labelling 65, 130 and 195 ms. On the shortest plot, about 160 px on a
+ * phone, six steps sit 27 px apart.
+ */
+export function latencyAxis(low: number, high: number): { domain: [number, number]; ticks: number[] } {
+  // A line that never moves is given a millisecond either side.
+  if (low === high) [low, high] = [Math.max(0, low - 1), high + 1]
+  let step = 1
+  for (let i = 0; Math.ceil(high / step) - Math.floor(low / step) > 6; i++) step = [2, 5, 10][i % 3] * 10 ** Math.floor(i / 3)
+  const [first, last] = [Math.floor(low / step), Math.ceil(high / step)]
+  const ticks = Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step)
+  return { domain: [ticks[0], ticks[ticks.length - 1]], ticks }
+}
+
+/**
  * Hampel filter (Hampel 1974; MATLAB ships it as `hampel`). A sample more than
  * `sigmas` robust deviations from the median of its window is replaced by that
  * median, while everything else passes through unchanged, which is what
@@ -429,18 +446,41 @@ export function rateAxis(low: number, high: number): { domain: [number, number];
  * The floor puts the cut at 4.5 ms for a line that does not move.
  *
  * A null is a timeout rather than a high reading, so it is neither replaced nor
- * counted towards what its neighbours are compared against.
+ * counted: the window holds `window` answers however many timeouts lie between
+ * them. Counted in buckets, a spike among timeouts would be left with one or two
+ * neighbours, too few to outvote it.
+ *
+ * Where the level shifts, the window straddles both levels and its deviation is
+ * the height of the step, which would hide a spike standing on the edge: 247 ms
+ * between a stretch at 190 and one at 150. A sample is therefore also compared
+ * with each side alone, and replaced when it lies beyond both in the same
+ * direction by three times the furthest either side strays from its own median.
+ * The furthest rather than the median deviation, since a side is three samples
+ * at the usual window: on plain noise the median would replace 13% of samples
+ * against the 4.8% of the filter alone, the furthest 4.9%. The step itself lies
+ * between the two sides and stays.
  */
 export function despike(values: (number | null)[], window = 7, sigmas = 3): (number | null)[] {
   const half = window >> 1
+  const answers = values.filter((v) => v !== null)
+  let at = -1
   // ponytail: the window is re-collected per sample. A day of one probe is 1,438
   // of them; a rolling structure would only pay off on a far longer window.
-  return values.map((v, i) => {
+  return values.map((v) => {
     if (v === null) return v
-    const near = values.slice(Math.max(0, i - half), i + half + 1).filter((n) => n !== null)
+    at++
+    const before = answers.slice(Math.max(0, at - half), at)
+    const after = answers.slice(at + 1, at + half + 1)
+    const near = [...before, v, ...after]
     const mid = median(near)
     const mad = Math.max(median(near.map((n) => Math.abs(n - mid))), 1)
-    return Math.abs(v - mid) > sigmas * 1.4826 * mad ? mid : v
+    if (Math.abs(v - mid) > sigmas * 1.4826 * mad) return mid
+    // A side of one sample has no spread to judge by.
+    if (half < 2 || before.length < half || after.length < half) return v
+    const [a, b] = [median(before), median(after)]
+    const stray = Math.max(...before.map((n) => Math.abs(n - a)), ...after.map((n) => Math.abs(n - b)), 1.4826)
+    const beyond = Math.min(Math.abs(v - a), Math.abs(v - b)) > sigmas * stray
+    return beyond && (v > a) === (v > b) ? mid : v
   })
 }
 

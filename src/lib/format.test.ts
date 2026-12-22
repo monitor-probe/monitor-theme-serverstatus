@@ -4,7 +4,7 @@
 //
 // Nothing imports it, so the bundle never includes it.
 import {
-  axisBytes, axisTop, baseOf, bytes, compact, cpuName, cycle, daysUntil, despike, distro, duration, expiresIn, money, monthUsage,
+  axisBytes, axisTop, baseOf, bytes, compact, cpuName, cycle, daysUntil, despike, distro, duration, expiresIn, latencyAxis, money, monthUsage,
   osName, pair, quarters, RATE_FLOOR, rateAxis, sinceSeen, tickClock, timeTicks, uptime, windows, withGaps,
 } from "./format.ts"
 
@@ -208,9 +208,24 @@ eq(duration(76 * 86400 + 5), "76 天", "超过一天只写天数")
   eq(despike([180, 181, 180, 180, 181, 180, 180]), [180, 181, 180, 180, 181, 180, 180], "1 ms 抖动原样保留")
   // 两侧都削：孤立的「异常快」同样会把自适应的轴拉开，和尖峰是同一个问题的镜像。
   eq(despike([200, 200, 20, 200, 200, 200, 200])[2], 200, "异常快的桶同样被拉回邻域")
+  // 紧贴延迟台阶的尖峰：窗口横跨两种水平，离散度等于台阶高度，要与两侧分别比较才看得出。
+  eq(despike([190, 192, 188, 195, 190, 193, 247, 150, 146, 152, 149, 151, 147])[6], 190, "台阶边上的尖峰被削掉")
+  const step = [98, 98, 99, 98, 190, 195, 188, 192, 150, 146, 152, 149]
+  eq(despike(step), step, "台阶本身保持原样")
+  // 窗口数的是有响应的样本，超时不占位置；按桶数时这里只剩尖峰自己。
+  eq(despike([105, 99, null, null, null, 250, null, null, null, 108, 99, 104])[5], 104.5, "超时堆里的尖峰被削掉")
   // 窗口按样本数计，桶的时长由调用方按桶间隔折算。
   eq(despike([20, 900, 20, 20, 20], 3)[1], 20, "窗口可以调小")
 }
+
+// latencyAxis：刻度是 1、2、5 × 10ⁿ 的整倍数，至多六格，两端落在刻度上。
+eq(latencyAxis(98, 247).ticks, [50, 100, 150, 200, 250], "步长取整，不是四等分")
+eq(latencyAxis(98, 200).ticks, [80, 100, 120, 140, 160, 180, 200], "六格以内取最细的步长")
+eq(latencyAxis(0, 250).domain, [0, 250], "从零开始的范围")
+eq(latencyAxis(131, 153).ticks, [130, 135, 140, 145, 150, 155], "窄范围用 5 ms")
+eq(latencyAxis(180, 180).ticks, [179, 180, 181], "不动的线上下各留 1 ms")
+eq(latencyAxis(0, 0).ticks, [0, 1], "全为 0 时不出现负数")
+eq(latencyAxis(3, 2900).ticks, [0, 500, 1000, 1500, 2000, 2500, 3000], "跨数量级")
 
 // 旧 hub 存名称，新 hub 把其余长度存成 `<n>m`；两种写法同一个长度读法一致。
 eq(["yearly", "12m", "60m", "18m", "once", "weekly"].map(cycle), ["年付", "年付", "5 年付", "18 个月付", "一次性", "weekly"], "付款周期")
