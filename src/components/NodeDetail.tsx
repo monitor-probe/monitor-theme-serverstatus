@@ -463,18 +463,23 @@ export function Latency({ id, className }: { id: number; className?: string }) {
                   connectNulls
                 />
               ))}
-              {/* Drag either handle to zoom into a stretch of the trend. */}
-              <Brush
-                dataKey="ts"
-                height={22}
-                travellerWidth={8}
-                tickFormatter={clockFor(LATENCY_HOURS)}
-                // A prop rather than a class: recharts writes fill="#fff" onto the
-                // rect itself, which a class cannot override.
-                fill="var(--color-muted)"
-                stroke="var(--color-muted-foreground)"
-                onChange={(r) => setZoom({ of: data, range: [r.startIndex ?? 0, r.endIndex ?? last] })}
-              />
+              {/* Drag either handle to zoom into a stretch of the trend. Pressing
+                  one focuses it, and recharts answers focus anywhere in the chart
+                  with a tooltip on the first point, which would stay until the
+                  focus left. */}
+              <g onFocus={(e) => e.stopPropagation()}>
+                <Brush
+                  dataKey="ts"
+                  height={22}
+                  travellerWidth={8}
+                  tickFormatter={clockFor(LATENCY_HOURS)}
+                  // A prop rather than a class: recharts writes fill="#fff" onto the
+                  // rect itself, which a class cannot override.
+                  fill="var(--color-muted)"
+                  stroke="var(--color-muted-foreground)"
+                  onChange={(r) => setZoom({ of: data, range: [r.startIndex ?? 0, r.endIndex ?? last] })}
+                />
+              </g>
             </ComposedChart>
           </ResponsiveContainer>
         )}
