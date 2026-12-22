@@ -66,6 +66,8 @@ export type Node = {
   month_used?: number
   day_rx: number
   day_tx: number
+  /** Written by the operator for every visitor: one line, at most 100 characters. Absent on older hubs. */
+  public_remark?: string
   /** Sent only to a signed-in visitor, who receives the panel's view. */
   remark?: string
 }
