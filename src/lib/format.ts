@@ -452,6 +452,11 @@ export function latencyAxis(low: number, high: number): { domain: [number, numbe
  * window would span any length of time, and three slow answers spread over ten
  * minutes of heavy loss would be replaced as one spike.
  *
+ * With answers missing, the few within a genuine rise can be outvoted by those
+ * around it. An outlier therefore stands when the answers at its own level span
+ * more than half the window, the length at which a rise is kept when nothing
+ * times out.
+ *
  * Where the level shifts, the window straddles both levels and its deviation is
  * the height of the step, which would hide a spike standing on the edge: 247 ms
  * between a stretch at 190 and one at 150. A sample is therefore also compared
@@ -464,13 +469,29 @@ export function latencyAxis(low: number, high: number): { domain: [number, numbe
  */
 export function despike(values: (number | null)[], window = 7, sigmas = 3): (number | null)[] {
   const half = window >> 1
+  const reach = 2 * half
   const side = (from: number, step: 1 | -1) => {
     const found: number[] = []
-    for (let k = 1; k <= 2 * half && found.length < half; k++) {
+    for (let k = 1; k <= reach && found.length < half; k++) {
       const v = values[from + k * step]
       if (v != null) found.push(v)
     }
     return found
+  }
+  // How many buckets, timeouts between them included, the answers around `from`
+  // span before one lies nearer to `mid` than to it.
+  const span = (from: number, v: number, mid: number) => {
+    const ends = [-1, 1].map((step) => {
+      let end = 0
+      for (let k = 1; k <= reach; k++) {
+        const n = values[from + k * step]
+        if (n == null) continue
+        if (Math.abs(n - v) >= Math.abs(n - mid)) break
+        end = k
+      }
+      return end
+    })
+    return ends[0] + 1 + ends[1]
   }
   // ponytail: the window is re-collected per sample. A day of one probe is 1,438
   // of them; a rolling structure would only pay off on a far longer window.
@@ -481,14 +502,15 @@ export function despike(values: (number | null)[], window = 7, sigmas = 3): (num
     const near = [...before, v, ...after]
     const mid = median(near)
     const mad = Math.max(median(near.map((n) => Math.abs(n - mid))), 1)
-    if (Math.abs(v - mid) > sigmas * 1.4826 * mad) return mid
+    let spike = Math.abs(v - mid) > sigmas * 1.4826 * mad
     // Two samples can lie close together by chance: judged by them, a window of
     // five would replace 11% of plain noise against 7% without this comparison.
-    if (half < 3 || before.length < half || after.length < half) return v
-    const [a, b] = [median(before), median(after)]
-    const stray = Math.max(...before.map((n) => Math.abs(n - a)), ...after.map((n) => Math.abs(n - b)), 1.4826)
-    const beyond = Math.min(Math.abs(v - a), Math.abs(v - b)) > sigmas * stray
-    return beyond && (v > a) === (v > b) ? mid : v
+    if (!spike && half >= 3 && before.length === half && after.length === half) {
+      const [a, b] = [median(before), median(after)]
+      const stray = Math.max(...before.map((n) => Math.abs(n - a)), ...after.map((n) => Math.abs(n - b)), 1.4826)
+      spike = Math.min(Math.abs(v - a), Math.abs(v - b)) > sigmas * stray && (v > a) === (v > b)
+    }
+    return spike && span(i, v, mid) <= half ? mid : v
   })
 }
 
